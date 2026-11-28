@@ -1,6 +1,5 @@
 import os
 import html
-import secrets
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -8,13 +7,11 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from starlette.applications import Starlette
-from starlette.middleware import Middleware
-from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.routing import Mount, Route
 
-from database import get_db, init_db, verify_admin_credentials
+from database import get_db, init_db
 from models import (
     search_jobs_db,
     add_application_db,
@@ -71,14 +68,10 @@ def list_applications(application_id: int, email: str) -> dict:
 
 @mcp.tool()
 def update_status(
-    admin_user_id: str,
-    admin_password: str,
     application_id: int,
     status: Literal["applied", "shortlisted", "interview", "offer", "rejected"],
 ) -> dict:
-    """Admin-only status update. Requires the administrator's login credentials."""
-    if not verify_admin_credentials(admin_user_id, admin_password):
-        raise ToolError("Admin authentication failed.")
+    """Update an application status without an administrator login."""
     if application_id <= 0:
         raise ToolError("Please provide a valid application ID.")
     result = update_application_db(application_id, status)
@@ -157,7 +150,7 @@ footer{{background:#101827;color:#cbd5e1;padding:24px;text-align:center;margin-t
 <a class="logo" href="/">PlaceMate</a>
 <div>
 <a href="/">Home</a><a href="/jobs">Jobs</a><a href="/applications">Track</a>
-<a href="/interview-prep">Interview Prep</a><a href="/admin/login">Admin</a>
+<a href="/interview-prep">Interview Prep</a><a href="/admin">Applications Admin</a>
 </div>
 </nav>
 {content}
@@ -165,22 +158,6 @@ footer{{background:#101827;color:#cbd5e1;padding:24px;text-align:center;margin-t
 </body></html>"""
     return HTMLResponse(page)
 
-
-def csrf_token(request: Request) -> str:
-    token = request.session.get("csrf_token")
-    if not token:
-        token = secrets.token_urlsafe(32)
-        request.session["csrf_token"] = token
-    return token
-
-
-def valid_csrf(request: Request, submitted: str) -> bool:
-    expected = request.session.get("csrf_token", "")
-    return bool(expected and submitted and secrets.compare_digest(expected, submitted))
-
-
-def admin_logged_in(request: Request) -> bool:
-    return request.session.get("admin_authenticated") is True
 
 
 async def homepage(request: Request):
@@ -196,7 +173,7 @@ async def homepage(request: Request):
 <div class="card"><h3>Browse and Apply</h3><p>Explore placement opportunities and apply using your name and email.</p><a class="button" href="/jobs">View Jobs</a></div>
 <div class="card"><h3>Track Application</h3><p>Use your application ID and email address to check your status.</p><a class="button" href="/applications">Track Now</a></div>
 <div class="card"><h3>Interview Preparation</h3><p>Generate a role-specific mock interview prompt and practise at your own pace.</p><a class="button" href="/interview-prep">Prepare Now</a></div>
-<div class="card"><h3>Admin Portal</h3><p>Authorised staff can securely review applications and update statuses.</p><a class="button" href="/admin/login">Admin Login</a></div>
+<div class="card"><h3>Admin Portal</h3><p>Review submitted applications and update their statuses.</p><a class="button" href="/admin">Manage Applications</a></div>
 </div></main>"""
     return website_page("Campus Placement Portal", content)
 
@@ -232,16 +209,16 @@ async def jobs_page(request: Request):
 <div class="cards">{cards}</div></main>
 <script>
 async function applyForJob(jobId) {{
- const name=document.getElementById("name-"+jobId).value.trim();
- const email=document.getElementById("email-"+jobId).value.trim();
- const msg=document.getElementById("message-"+jobId);
- if(!name || !email || !email.includes("@")){{msg.style.color="#dc2626";msg.textContent="Enter your name and a valid email.";return;}}
- msg.textContent="Submitting application...";
- try {{
-  const r=await fetch("/apply",{{method:"POST",headers:{{"Content-Type":"application/json"}},body:JSON.stringify({{student_name:name,email:email,job_id:jobId}})}});
-  const data=await r.json(); if(!r.ok) throw new Error(data.error || "Application failed.");
-  msg.style.color="#15803d";msg.textContent="Applied! Your application ID is "+data.application.id+". Save this ID to track your status.";
- }} catch(e) {{msg.style.color="#dc2626";msg.textContent=e.message;}}
+const name=document.getElementById("name-"+jobId).value.trim();
+const email=document.getElementById("email-"+jobId).value.trim();
+const msg=document.getElementById("message-"+jobId);
+if(!name || !email || !email.includes("@")){{msg.style.color="#dc2626";msg.textContent="Enter your name and a valid email.";return;}}
+msg.textContent="Submitting application...";
+try {{
+const r=await fetch("/apply",{{method:"POST",headers:{{"Content-Type":"application/json"}},body:JSON.stringify({{student_name:name,email:email,job_id:jobId}})}});
+const data=await r.json(); if(!r.ok) throw new Error(data.error || "Application failed.");
+msg.style.color="#15803d";msg.textContent="Applied! Your application ID is "+data.application.id+". Save this ID to track your status.";
+}} catch(e) {{msg.style.color="#dc2626";msg.textContent=e.message;}}
 }}
 </script>"""
     return website_page("Browse Jobs", content)
@@ -348,40 +325,9 @@ async def interview_prep_page(request: Request):
     return website_page("Interview Preparation", content)
 
 
-async def admin_login(request: Request):
-    error = ""
-    if request.method == "POST":
-        form = await request.form()
-        if not valid_csrf(request, str(form.get("csrf_token", ""))):
-            error = "Your session expired. Please try again."
-        else:
-            user_id = str(form.get("user_id", "")).strip()
-            password = str(form.get("password", ""))
-            if verify_admin_credentials(user_id, password):
-                request.session.clear()
-                request.session["admin_authenticated"] = True
-                request.session["admin_user_id"] = user_id
-                csrf_token(request)
-                return RedirectResponse("/admin", status_code=303)
-            error = "Invalid admin ID or password."
-    token = csrf_token(request)
-    content = f"""
-<main class="container"><div class="card" style="max-width:480px;margin:auto">
-<h1>Admin Login</h1><p>Only authorised placement administrators can sign in.</p>
-{f'<p style="color:#b91c1c">{html.escape(error)}</p>' if error else ''}
-<form method="post" action="/admin/login">
-<input type="hidden" name="csrf_token" value="{html.escape(token, quote=True)}">
-<label>Admin ID</label><input name="user_id" required autocomplete="username">
-<label>Password</label><input type="password" name="password" required autocomplete="current-password">
-<button class="button" type="submit">Login</button></form></div></main>"""
-    return website_page("Admin Login", content)
-
-
 async def admin_dashboard(request: Request):
-    if not admin_logged_in(request):
-        return RedirectResponse("/admin/login", status_code=303)
+    """Simple application dashboard with no login or session."""
     applications = list_all_applications_db()
-    token = csrf_token(request)
     cards = ""
     for a in applications:
         status_options = "".join(
@@ -396,7 +342,6 @@ async def admin_dashboard(request: Request):
 <p><b>Email:</b> {html.escape(str(a['email'] or 'Not provided on older application'))}</p>
 <p><b>Applied:</b> {html.escape(str(a['created_at']))}</p>
 <form method="post" action="/admin/update-status">
-<input type="hidden" name="csrf_token" value="{html.escape(token, quote=True)}">
 <input type="hidden" name="application_id" value="{a['id']}">
 <label>Application status</label><select name="status">{status_options}</select>
 <button class="button" type="submit">Save Status</button></form>
@@ -404,22 +349,16 @@ async def admin_dashboard(request: Request):
     if not cards:
         cards = '<div class="card"><p>No applications have been submitted yet.</p></div>'
     content = f"""
-<main class="container"><h1>Admin Dashboard</h1>
-<p>Signed in as <b>{html.escape(str(request.session.get('admin_user_id', 'admin')))}</b>.</p>
-<form method="post" action="/admin/logout">
-<input type="hidden" name="csrf_token" value="{html.escape(token, quote=True)}">
-<button class="button" type="submit">Logout</button></form>
+<main class="container"><h1>Applications Dashboard</h1>
+<p>View and update submitted student applications.</p>
 <h2 style="margin-top:25px">Student Applications</h2>
 <div class="cards">{cards}</div></main>"""
-    return website_page("Admin Dashboard", content)
+    return website_page("Applications Dashboard", content)
 
 
 async def admin_update_status(request: Request):
-    if not admin_logged_in(request):
-        return RedirectResponse("/admin/login", status_code=303)
+    """Update an application status from the public dashboard."""
     form = await request.form()
-    if not valid_csrf(request, str(form.get("csrf_token", ""))):
-        return HTMLResponse("Invalid or expired form token. Please go back and try again.", status_code=403)
     try:
         application_id = int(form.get("application_id", "0"))
     except (TypeError, ValueError):
@@ -433,16 +372,6 @@ async def admin_update_status(request: Request):
     return RedirectResponse("/admin", status_code=303)
 
 
-async def admin_logout(request: Request):
-    if not admin_logged_in(request):
-        return RedirectResponse("/admin/login", status_code=303)
-    form = await request.form()
-    if not valid_csrf(request, str(form.get("csrf_token", ""))):
-        return HTMLResponse("Invalid or expired form token.", status_code=403)
-    request.session.clear()
-    return RedirectResponse("/", status_code=303)
-
-
 mcp_http_app = mcp.streamable_http_app(
     host="0.0.0.0",
     stateless_http=True,
@@ -452,14 +381,11 @@ mcp_http_app = mcp.streamable_http_app(
 
 @asynccontextmanager
 async def lifespan(app: Starlette):
-    if os.environ.get("RENDER") and not os.environ.get("SESSION_SECRET"):
-        raise RuntimeError("Set SESSION_SECRET in Render environment variables.")
     init_db()
     async with mcp.session_manager.run():
         yield
 
 
-session_secret = os.environ.get("SESSION_SECRET", "local-development-secret-change-this")
 app = Starlette(
     routes=[
         Route("/", homepage),
@@ -467,21 +393,9 @@ app = Starlette(
         Route("/apply", apply_job, methods=["POST"]),
         Route("/applications", applications_page),
         Route("/interview-prep", interview_prep_page),
-        Route("/admin/login", admin_login, methods=["GET", "POST"]),
         Route("/admin", admin_dashboard),
         Route("/admin/update-status", admin_update_status, methods=["POST"]),
-        Route("/admin/logout", admin_logout, methods=["POST"]),
         Mount("/", app=mcp_http_app),
-    ],
-    middleware=[
-        Middleware(
-            SessionMiddleware,
-            secret_key=session_secret,
-            session_cookie="placemate_admin_session",
-            same_site="lax",
-            https_only=bool(os.environ.get("RENDER")),
-            max_age=8 * 60 * 60,
-        )
     ],
     lifespan=lifespan,
 )
