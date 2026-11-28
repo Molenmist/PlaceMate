@@ -1,3 +1,4 @@
+import os
 
 from typing import Literal
 
@@ -169,9 +170,12 @@ def interview_prep(
 # =====================================
 
 if __name__ == "__main__":
-
     print("Starting PlaceMate MCP Server...")
 
     init_db()
-    
-    mcp.run()
+
+    mcp.run(
+        transport="streamable-http",
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", "8000"))
+    )
