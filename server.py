@@ -23,9 +23,9 @@ from models import (
 STATUSES = ("applied", "shortlisted", "interview", "offer", "rejected")
 
 mcp = MCPServer(
-    "placement-jobs",
+    "Placement-jobs",
     instructions=(
-        "placement helps students search jobs, apply, securely track applications "
+        "Placement helps students search jobs, apply, securely track applications "
         "using application ID and email, and prepare for interviews. Admin status "
         "updates require valid admin credentials."
     ),
@@ -34,7 +34,7 @@ mcp = MCPServer(
 
 @mcp.tool()
 def search_jobs(keyword: str = "", location: str = "") -> list[dict]:
-    """Search available placement jobs."""
+    """Search available Placement jobs."""
     return search_jobs_db(keyword.strip(), location.strip())
 
 
@@ -117,7 +117,7 @@ def website_page(title: str, content: str) -> HTMLResponse:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{safe_title} | placement</title>
+<title>{safe_title} | Placement</title>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 body{{font-family:Arial,sans-serif;background:#f1f5f9;color:#172033;line-height:1.6}}
@@ -147,14 +147,14 @@ footer{{background:#101827;color:#cbd5e1;padding:24px;text-align:center;margin-t
 </head>
 <body>
 <nav>
-<a class="logo" href="/">placement</a>
+<a class="logo" href="/">Placement</a>
 <div>
 <a href="/">Home</a><a href="/jobs">Jobs</a><a href="/applications">Track</a>
 <a href="/interview-prep">Interview Prep</a><a href="/admin">Applications Admin</a>
 </div>
 </nav>
 {content}
-<footer>© 2026 placement | Your Campus placement Companion</footer>
+<footer>© 2026 Placement | Your Campus Placement Companion</footer>
 </body></html>"""
     return HTMLResponse(page)
 
@@ -163,19 +163,19 @@ footer{{background:#101827;color:#cbd5e1;padding:24px;text-align:center;margin-t
 async def homepage(request: Request):
     content = """
 <section class="hero">
-<h1>Find Your Future Career with placement.</h1>
-<p>Discover placement opportunities, apply without creating an account, track your application securely, and prepare for interviews.</p>
+<h1>Find Your Future Career with Placement.</h1>
+<p>Discover Placement opportunities, apply without creating an account, track your application securely, and prepare for interviews.</p>
 <a href="/jobs" class="button">Explore Available Jobs</a>
 </section>
 <main class="container">
-<h2>Everything You Need for placements</h2>
+<h2>Everything You Need for Placements</h2>
 <div class="cards">
-<div class="card"><h3>Browse and Apply</h3><p>Explore placement opportunities and apply using your name and email.</p><a class="button" href="/jobs">View Jobs</a></div>
+<div class="card"><h3>Browse and Apply</h3><p>Explore Placement opportunities and apply using your name and email.</p><a class="button" href="/jobs">View Jobs</a></div>
 <div class="card"><h3>Track Application</h3><p>Use your application ID and email address to check your status.</p><a class="button" href="/applications">Track Now</a></div>
 <div class="card"><h3>Interview Preparation</h3><p>Generate a role-specific mock interview prompt and practise at your own pace.</p><a class="button" href="/interview-prep">Prepare Now</a></div>
 <div class="card"><h3>Admin Portal</h3><p>Review submitted applications and update their statuses.</p><a class="button" href="/admin">Manage Applications</a></div>
 </div></main>"""
-    return website_page("Campus placement Portal", content)
+    return website_page("Campus Placement Portal", content)
 
 
 async def jobs_page(request: Request):
@@ -201,7 +201,7 @@ async def jobs_page(request: Request):
     if not cards:
         cards = '<div class="card"><h3>No jobs found</h3><p>Try another keyword or location.</p></div>'
     content = f"""
-<main class="container"><h1>Explore placement Opportunities</h1>
+<main class="container"><h1>Explore Placement Opportunities</h1>
 <form action="/jobs" method="get" class="search">
 <input name="keyword" placeholder="Search job title or skill" value="{html.escape(keyword, quote=True)}">
 <input name="location" placeholder="Search location" value="{html.escape(location, quote=True)}">
@@ -317,7 +317,7 @@ async def interview_prep_page(request: Request):
     content = f"""
 <main class="container"><div class="card">
 <h1>Interview Preparation</h1>
-<p>Choose a placement role to generate a prompt for a mock interview. No student login is needed.</p>
+<p>Choose a Placement role to generate a prompt for a mock interview. No student login is needed.</p>
 <form action="/interview-prep" method="get">
 <label>Select job role</label><select name="job_id" required><option value="">Choose a job</option>{options}</select>
 <button class="button" type="submit">Generate Interview Prompt</button>
