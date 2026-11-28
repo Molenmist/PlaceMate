@@ -23,9 +23,9 @@ from models import (
 STATUSES = ("applied", "shortlisted", "interview", "offer", "rejected")
 
 mcp = MCPServer(
-    "placemate-jobs",
+    "PlaceMent-jobs",
     instructions=(
-        "PlaceMate helps students search jobs, apply, securely track applications "
+        "PlaceMent helps students search jobs, apply, securely track applications "
         "using application ID and email, and prepare for interviews. Admin status "
         "updates require valid admin credentials."
     ),
@@ -117,7 +117,7 @@ def website_page(title: str, content: str) -> HTMLResponse:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{safe_title} | PlaceMate</title>
+<title>{safe_title} | PlaceMent</title>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 body{{font-family:Arial,sans-serif;background:#f1f5f9;color:#172033;line-height:1.6}}
@@ -147,14 +147,14 @@ footer{{background:#101827;color:#cbd5e1;padding:24px;text-align:center;margin-t
 </head>
 <body>
 <nav>
-<a class="logo" href="/">PlaceMate</a>
+<a class="logo" href="/">PlaceMent</a>
 <div>
 <a href="/">Home</a><a href="/jobs">Jobs</a><a href="/applications">Track</a>
 <a href="/interview-prep">Interview Prep</a><a href="/admin">Applications Admin</a>
 </div>
 </nav>
 {content}
-<footer>© 2026 PlaceMate | Your Campus Placement Companion</footer>
+<footer>© 2026 PlaceMent | Your Campus Placement Companion</footer>
 </body></html>"""
     return HTMLResponse(page)
 
@@ -163,7 +163,7 @@ footer{{background:#101827;color:#cbd5e1;padding:24px;text-align:center;margin-t
 async def homepage(request: Request):
     content = """
 <section class="hero">
-<h1>Find Your Future Career with PlaceMate.</h1>
+<h1>Find Your Future Career with PlaceMent.</h1>
 <p>Discover placement opportunities, apply without creating an account, track your application securely, and prepare for interviews.</p>
 <a href="/jobs" class="button">Explore Available Jobs</a>
 </section>
