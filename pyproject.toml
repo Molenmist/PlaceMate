@@ -4,10 +4,14 @@ name = "placemate"
 version = "0.1.0"
 description = "PlaceMate campus placement MCP server"
 readme = "README.md"
+
 authors = [
+    { name = "karthik7cyb", email = "likethevdo5@gmail.com" },
     { name = "S Premkumar", email = "prem20032009@gmail.com" }
 ]
+
 requires-python = ">=3.14"
+
 dependencies = [
     "mcp[cli]>=2.3.0",
     "starlette",
